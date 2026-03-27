@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chat online</title>
+  <style>
+    :root {
+      font-family: "Segoe UI", system-ui, sans-serif;
+      --body-bg: linear-gradient(180deg, #020617, #0f172a);
+      --frame-bg: #111827;
+      --window-bg: #1e293b;
+      --panel-border: rgba(255, 255, 255, 0.1);
+      --accent: #f97316;
+      --text-main: #f8fafc;
+      background: var(--body-bg);
+      color: var(--text-main);
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: stretch;
+      padding: 2rem;
+      background: var(--body-bg);
+      color: var(--text-main);
+      transition: background 0.4s ease;
+    }
+    .chat-frame {
+      width: 100%;
+      max-width: 960px;
+      background: var(--frame-bg);
+      border-radius: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      padding: 1.5rem;
+      box-shadow: 0 10px 45px rgba(15, 23, 42, 0.4);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(12px);
+      max-height: calc(100vh - 4rem);
+      overflow: hidden;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    header h1 {
+      margin: 0;
+      font-size: clamp(1.5rem, 3vw, 2.25rem);
+      letter-spacing: 0.02em;
+    }
+    header p {
+      margin: 0;
+      color: #94a3b8;
+    }
+    .chat-window {
+      flex: 1;
+      padding: 1rem;
+      background: var(--window-bg);
+      border-radius: 0.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      overflow-y: auto;
+      min-height: 360px;
+      border: 1px solid rgba(255, 255, 255, 0.04);
+    }
+    .message {
+      padding: 0.85rem 1rem;
+      border-radius: 0.75rem;
+      background: #0f172a;
+      border: 1px solid #334155;
+      transition: border-color 0.2s ease;
+    }
+    .message.new {
+      border-color: #f97316;
+    }
+    .message.system {
+      background: #111827;
+      border-color: #475569;
+      color: #cbd5f5;
+    }
+    .message strong {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      color: #38bdf8;
+      font-size: 0.95rem;
+    }
+    .admin-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at top left, rgba(251, 211, 183, 0.25), transparent 45%, transparent),
+        linear-gradient(135deg, #f97316, #fb923c);
+      color: #111827;
+      border-radius: 0.5rem;
+      padding: 0.15rem 0.85rem;
+      margin-left: 0.4rem;
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      box-shadow: 0 6px 15px rgba(249, 115, 22, 0.35);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+    }
+    .message span {
+      color: #e2e8f0;
+      font-size: 0.95rem;
+      display: block;
+      margin-top: 0.3rem;
+      white-space: pre-line;
+    }
+    form {
+      display: grid;
+      grid-template-columns: minmax(120px, 1fr) minmax(0, 2fr) minmax(100px, 1fr);
+      gap: 0.75rem;
+      align-items: stretch;
+    }
+    form input,
+    form button {
+      border-radius: 0.65rem;
+      border: 1px solid #334155;
+      padding: 0.75rem 0.9rem;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 1rem;
+    }
+    form input:focus,
+    form button:focus-visible {
+      outline: 2px solid #f97316;
+      outline-offset: 2px;
+      border-color: transparent;
+    }
+    form button {
+      cursor: pointer;
+      border: none;
+      background: linear-gradient(135deg, #f97316, #fb923c);
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+    form button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      background: #475569;
+    }
+    .message button {
+      border: 1px solid rgba(148, 163, 184, 0.7);
+      background: transparent;
+      color: #e2e8f0;
+      border-radius: 0.5rem;
+      padding: 0.4rem 0.6rem;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+    .message button:hover {
+      background: rgba(52, 64, 84, 0.8);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .message-controls {
+      margin-top: 0.65rem;
+      display: flex;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+    }
+    .helper {
+      color: #94a3b8;
+      font-size: 0.85rem;
+    }
+    .admin-activation {
+      position: fixed;
+      top: 1rem;
+      right: 1rem;
+      border: none;
+      border-radius: 999px;
+      padding: 0.65rem 1.1rem;
+      background: #f97316;
+      color: #0f172a;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      z-index: 20;
+      box-shadow: 0 10px 20px rgba(15, 23, 42, 0.45);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .admin-activation.active {
+      background: linear-gradient(135deg, #f97316, #facc15);
+      color: #0f172a;
+    }
+    .admin-activation:focus-visible {
+      outline: 2px solid #facc15;
+      outline-offset: 2px;
+    }
+    .owner-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(248, 250, 252, 0.08);
+      border: 1px solid rgba(248, 250, 252, 0.2);
+      border-radius: 0.75rem;
+      padding: 0.85rem 1rem;
+      color: #e2e8f0;
+      gap: 0.5rem;
+    }
+    .owner-controls {
+      display: flex;
+      gap: 0.5rem;
+    }
+    .owner-controls button {
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      background: rgba(15, 23, 42, 0.8);
+      color: #facc15;
+      font-weight: 700;
+      border-radius: 0.55rem;
+      padding: 0.35rem 0.85rem;
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+    .owner-controls button:hover {
+      background: rgba(250, 204, 21, 0.15);
+      border-color: rgba(250, 204, 21, 0.65);
+    }
+    .owner-banner strong {
+      color: #facc15;
+      font-size: 0.95rem;
+      letter-spacing: 0.1em;
+    }
+    body.owner-mode {
+      --body-bg: radial-gradient(circle at top, rgba(249, 115, 22, 0.25), rgba(15, 23, 42, 0.95)),
+        linear-gradient(180deg, #020617, #0f172a);
+      --frame-bg: rgba(15, 23, 42, 0.9);
+      --window-bg: rgba(15, 23, 42, 0.95);
+      --panel-border: rgba(251, 146, 60, 0.5);
+    }
+    body.owner-mode .chat-frame {
+      border-image: linear-gradient(135deg, #f97316, #fb923c) 1;
+    }
+    body.owner-mode .owner-banner {
+      display: flex;
+    }
+    .restriction-panel {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.6);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      padding: 2rem 1rem;
+      z-index: 30;
+    }
+
+    .restriction-panel:not([hidden]) {
+      display: flex;
+    }
+    .restriction-panel__shell {
+      background: #0f172a;
+      border-radius: 1rem;
+      padding: 1.5rem;
+      width: min(480px, 100%);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+    }
+    .restriction-panel__header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+    .restriction-panel__tabs {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.5rem;
+      margin-bottom: 0.5rem;
+    }
+    .restriction-panel__tabs button {
+      border: 1px solid rgba(148, 163, 184, 0.5);
+      border-radius: 0.65rem;
+      padding: 0.55rem 0.75rem;
+      background: transparent;
+      color: #e2e8f0;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+    .restriction-panel__tabs button.active {
+      border-color: #f97316;
+      background: rgba(249, 115, 22, 0.12);
+    }
+    .restriction-panel__list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      max-height: 320px;
+      overflow-y: auto;
+    }
+    .restriction-card {
+      border-radius: 0.75rem;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      padding: 0.75rem 1rem;
+      background: #111827;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      font-size: 0.95rem;
+    }
+    .restriction-card strong {
+      color: #facc15;
+      letter-spacing: 0.1em;
+    }
+    .restriction-card button {
+      border: 1px solid rgba(248, 250, 252, 0.6);
+      background: transparent;
+      color: #e2e8f0;
+      border-radius: 0.5rem;
+      padding: 0.35rem 0.9rem;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .restriction-card button:hover {
+      border-color: var(--accent);
+      background: rgba(249, 115, 22, 0.2);
+    }
+    .restriction-panel__subtitle {
+      font-size: 0.9rem;
+    }
+    .icon-button {
+      border: none;
+      background: rgba(248, 250, 252, 0.08);
+      color: #f8fafc;
+      border-radius: 50%;
+      width: 36px;
+      height: 36px;
+      cursor: pointer;
+      font-size: 1.4rem;
+      line-height: 1;
+    }
+    @media (max-width: 640px) {
+      form {
+        grid-template-columns: 1fr;
+      }
+      .admin-activation {
+        top: auto;
+        bottom: 1rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <section class="chat-frame" aria-label="Chat online">
+    <header>
+      <div>
+        <h1>Chat online</h1>
+        <p>Wpisz wiadomość i rozmawiaj swobodnie z innymi użytkownikami.</p>
+      </div>
+      <span class="helper">Wszystko dzieje się tutaj w przeglądarce.</span>
+    </header>
+    <div class="owner-banner" id="ownerBanner" hidden>
+      <div>
+        <strong>Tryb właściciela</strong>
+        <span>Szczególny interfejs i pełna kontrola nad czatem.</span>
+      </div>
+      <div class="owner-controls">
+        <button type="button" data-panel-target="banned">Zarządzaj banami</button>
+        <button type="button" data-panel-target="muted">Zarządzaj wyciszeniami</button>
+      </div>
+    </div>
+    <div class="chat-window" id="chatWindow" role="log" aria-live="polite"></div>
+    <form id="chatForm">
+      <input type="text" id="username" name="username" placeholder="Nick" maxlength="20" required />
+      <input
+        type="text"
+        id="message"
+        name="message"
+        placeholder="Co chcesz powiedzieć?"
+        maxlength="200"
+        required
+        autocomplete="off"
+      />
+      <button type="submit">Wyślij</button>
+    </form>
+  </section>
+  <div class="restriction-panel" id="restrictionPanel" hidden>
+    <div class="restriction-panel__shell">
+      <header class="restriction-panel__header">
+        <div>
+          <p class="helper restriction-panel__subtitle" id="panelSubtitle">
+            Kliknij użytkownika, by cofnąć restrykcję.
+          </p>
+        </div>
+        <button type="button" class="icon-button" data-panel-close aria-label="Zamknij panel">
+          ×
+        </button>
+      </header>
+      <div class="restriction-panel__tabs">
+        <button type="button" class="active" data-panel-tab="banned">Zbanowani</button>
+        <button type="button" data-panel-tab="muted">Wyciszeni</button>
+      </div>
+      <div class="restriction-panel__list" id="restrictionList"></div>
+    </div>
+  </div>
+  <button type="button" class="admin-activation" id="adminToggle" aria-pressed="false">
+    Aktywuj administratora
+  </button>
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const ADMIN_PASSWORD = "Mateusz2701_MatixF2";
+    const OWNER_NAME = "MatixF2";
+    const chatWindow = document.getElementById("chatWindow");
+    const form = document.getElementById("chatForm");
+    const messageInput = document.getElementById("message");
+    const usernameInput = document.getElementById("username");
+    const adminButton = document.getElementById("adminToggle");
+    const ownerBanner = document.getElementById("ownerBanner");
+    const pageBody = document.body;
+    const restrictionPanel = document.getElementById("restrictionPanel");
+    const restrictionList = document.getElementById("restrictionList");
+    const restrictionTabs = restrictionPanel?.querySelectorAll("[data-panel-tab]") ?? [];
+    const restrictionSubtitle = document.getElementById("panelSubtitle");
+    const socket = io();
+    const bannedUsers = new Map();
+    const mutedUsers = new Map();
+    let adminUnlocked = false;
+    let autoScrollEnabled = true;
+    let activeRestrictionTab = "banned";
+    let restrictionState = { banned: [], muted: [] };
+
+    const setOwnerUi = (active) => {
+      if (ownerBanner) ownerBanner.hidden = !active;
+      pageBody.classList.toggle("owner-mode", active);
+    };
+
+    const setRestrictionTab = (tab) => {
+      activeRestrictionTab = tab;
+      restrictionTabs.forEach((node) => node.classList.toggle("active", node.dataset.panelTab === tab));
+      if (restrictionSubtitle) {
+        restrictionSubtitle.textContent =
+          tab === "banned" ? "Kliknij użytkownika, aby go odbanować." : "Kliknij użytkownika, aby go odciszyć.";
+      }
+      renderRestrictionList();
+    };
+
+    const updateAutoScroll = () => {
+      const distance = chatWindow.scrollHeight - chatWindow.scrollTop - chatWindow.clientHeight;
+      autoScrollEnabled = distance < 80;
+    };
+
+    const normalize = (value) => (value || "").trim().toLowerCase();
+
+    const addAdminControls = (wrapper, username, messageId) => {
+      if (!messageId || wrapper.querySelector(".message-controls")) return;
+      const controls = document.createElement("div");
+      controls.className = "message-controls";
+      const sendAction = (eventName, label) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = label;
+        button.addEventListener("click", () => {
+          const payload = { nickname: username, password: ADMIN_PASSWORD };
+          if (eventName === "deleteMessage") {
+            payload.id = messageId;
+          } else if (["banUser", "muteUser"].includes(eventName)) {
+            const seconds = prompt("Na ile sekund?", "30");
+            const parsed = Number(seconds);
+            if (!seconds || !Number.isFinite(parsed) || parsed <= 0) {
+              alert("Podaj dodatnią liczbę sekund.");
+              return;
+            }
+            payload.seconds = Math.floor(parsed);
+          }
+          socket.emit(eventName, payload);
+        });
+        controls.append(button);
+      };
+      sendAction("deleteMessage", "Usuń");
+      sendAction("banUser", "Zbanuj");
+      sendAction("muteUser", "Wycisz");
+      wrapper.appendChild(controls);
+    };
+
+    const appendMessage = (name, text, options = {}) => {
+      const { id, isSystem = false, isOwner = false } = options;
+      const wrapper = document.createElement("div");
+      wrapper.className = "message new";
+      if (isSystem) wrapper.classList.add("system");
+      if (id) wrapper.dataset.messageId = id;
+      const author = document.createElement("strong");
+      author.textContent = name;
+      if (isOwner || normalize(name) === normalize(OWNER_NAME)) {
+        const badge = document.createElement("span");
+        badge.className = "admin-badge";
+        badge.textContent = "WŁAŚCICIEL";
+        author.append(" ", badge);
+      }
+      const content = document.createElement("span");
+      content.textContent = text;
+      wrapper.appendChild(author);
+      wrapper.appendChild(content);
+      chatWindow.appendChild(wrapper);
+      if (autoScrollEnabled) {
+        chatWindow.scrollTop = chatWindow.scrollHeight;
+      }
+      requestAnimationFrame(() => wrapper.classList.remove("new"));
+      if (!isSystem && adminUnlocked) {
+        addAdminControls(wrapper, name, id);
+      }
+    };
+
+    const appendSystemMessage = (text) => appendMessage("System", text, { isSystem: true });
+
+    const formatRemaining = (expiresAt) => {
+      if (!expiresAt) return "Do odwołania";
+      const seconds = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
+      return `${seconds} s`;
+    };
+
+    const renderRestrictionList = () => {
+      if (!restrictionList) return;
+      const entries = activeRestrictionTab === "banned" ? restrictionState.banned : restrictionState.muted;
+      restrictionList.innerHTML = "";
+      if (!entries.length) {
+        const empty = document.createElement("p");
+        empty.className = "helper";
+        empty.textContent = activeRestrictionTab === "banned" ? "Brak zbanowanych." : "Brak wyciszonych.";
+        restrictionList.appendChild(empty);
+        return;
+      }
+      entries.forEach((entry) => {
+        const row = document.createElement("article");
+        row.className = "restriction-card";
+        const info = document.createElement("div");
+        const name = document.createElement("strong");
+        name.textContent = entry.displayName || "Użytkownik";
+        const when = document.createElement("span");
+        when.textContent = `Wygasa za ${formatRemaining(entry.expiresAt)}`;
+        info.append(name, when);
+        const action = document.createElement("button");
+        action.type = "button";
+        action.textContent = activeRestrictionTab === "banned" ? "Odbanuj" : "Odcisz";
+        action.addEventListener("click", () => {
+          const eventName = activeRestrictionTab === "banned" ? "unbanUser" : "unmuteUser";
+          socket.emit(eventName, { nickname: entry.displayName, password: ADMIN_PASSWORD });
+        });
+        row.append(info, action);
+        restrictionList.appendChild(row);
+      });
+    };
+
+    const openRestrictionPanel = (tab) => {
+      if (!restrictionPanel) return;
+      restrictionPanel.hidden = false;
+      setRestrictionTab(tab);
+    };
+
+    const closeRestrictionPanel = () => {
+      if (!restrictionPanel) return;
+      restrictionPanel.hidden = true;
+    };
+
+    const updateRestrictions = (payload) => {
+      bannedUsers.clear();
+      mutedUsers.clear();
+      restrictionState.banned = payload?.banned ?? [];
+      restrictionState.muted = payload?.muted ?? [];
+      restrictionState.banned.forEach((entry) => {
+        if (entry?.key) {
+          bannedUsers.set(entry.key, { displayName: entry.displayName, expiresAt: entry.expiresAt });
+        }
+      });
+      restrictionState.muted.forEach((entry) => {
+        if (entry?.key) {
+          mutedUsers.set(entry.key, { displayName: entry.displayName, expiresAt: entry.expiresAt });
+        }
+      });
+      renderRestrictionList();
+    };
+
+    chatWindow.addEventListener("scroll", updateAutoScroll);
+    updateAutoScroll();
+    restrictionTabs.forEach((tabButton) => {
+      tabButton.addEventListener("click", () => setRestrictionTab(tabButton.dataset.panelTab));
+    });
+    restrictionPanel?.querySelector('[data-panel-close]')?.addEventListener("click", closeRestrictionPanel);
+    ownerBanner?.querySelectorAll("[data-panel-target]").forEach((button) => {
+      button.addEventListener("click", () => openRestrictionPanel(button.dataset.panelTarget));
+    });
+    adminButton.addEventListener("click", () => {
+      if (adminUnlocked) {
+        adminUnlocked = false;
+        setOwnerUi(false);
+        adminButton.textContent = "Aktywuj administratora";
+        adminButton.setAttribute("aria-pressed", "false");
+        adminButton.classList.remove("active");
+        usernameInput.readOnly = false;
+        usernameInput.placeholder = "Nick";
+        chatWindow.querySelectorAll(".message-controls").forEach((node) => node.remove());
+        closeRestrictionPanel();
+        return;
+      }
+      const attempt = prompt("Wprowadź hasło administratora:");
+      if (attempt === ADMIN_PASSWORD) {
+        adminUnlocked = true;
+        setOwnerUi(true);
+        adminButton.textContent = "Tryb administratora aktywny";
+        adminButton.setAttribute("aria-pressed", "true");
+        adminButton.classList.add("active");
+        usernameInput.value = OWNER_NAME;
+        usernameInput.readOnly = true;
+        usernameInput.placeholder = `${OWNER_NAME} (administrator)`;
+      } else {
+        alert("Błędne hasło, nie masz uprawnień.");
+      }
+    });
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const rawName = usernameInput.value.trim();
+      const nickname = rawName || "Gość";
+      if (!adminUnlocked && normalize(nickname) === normalize(OWNER_NAME)) {
+        alert("Tylko administrator może korzystać z tej nazwy.");
+        return;
+      }
+      const normalized = normalize(nickname);
+      const banEntry = bannedUsers.get(normalized);
+      if (banEntry && banEntry.expiresAt > Date.now()) {
+        alert(`Jesteś zbanowany przez kolejne ${formatRemaining(banEntry.expiresAt)}.`);
+        return;
+      }
+      const muteEntry = mutedUsers.get(normalized);
+      if (muteEntry && muteEntry.expiresAt > Date.now()) {
+        alert(`Jesteś wyciszony przez kolejne ${formatRemaining(muteEntry.expiresAt)}.`);
+        return;
+      }
+      const text = messageInput.value.trim();
+      if (!text) return;
+      socket.emit("sendMessage", { nickname, text });
+      messageInput.value = "";
+      messageInput.focus();
+    });
+    socket.on("messageHistory", (history) => {
+      chatWindow.innerHTML = "";
+      history.forEach((message) => {
+        appendMessage(message.name, message.text, {
+          id: message.id,
+          isSystem: message.isSystem,
+          isOwner: message.isOwner,
+        });
+      });
+      updateAutoScroll();
+    });
+    socket.on("message", (message) => {
+      appendMessage(message.name, message.text, {
+        id: message.id,
+        isSystem: message.isSystem,
+        isOwner: message.isOwner,
+      });
+    });
+    socket.on("messageDeleted", (id) => {
+      const removed = chatWindow.querySelector(`[data-message-id="${id}"]`);
+      if (removed) removed.remove();
+    });
+    socket.on("restrictionNotice", ({ message }) => appendSystemMessage(message));
+    socket.on("restrictions", (payload) => updateRestrictions(payload));
+    appendMessage("Admin", "Witaj! Pisz śmiało.");
+  </script>
+</body>
+</html>
